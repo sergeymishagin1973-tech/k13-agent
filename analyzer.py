@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import io
 import re
+import warnings
 from dataclasses import dataclass
 from typing import Any
 
@@ -78,7 +79,7 @@ THEMES: dict[str, list[str]] = {
     ],
     "Обучение и практика": [
         "практик", "домашн", "задани", "проверк", "трудоустройств", "резюме",
-        "сертификат", "вебинар", "курс",
+        "сертификат", "вебинар", "курс", "глубин", "продвинут", "пробел", "знан", "учить",
     ],
     "Лояльность и рекомендации": [
         "рекоменд", "заказывать", "постоянн", "любим", "лучш", "спасибо",
@@ -171,6 +172,37 @@ def _to_rating(v: Any) -> float:
         return float("nan")
 
 
+def _parse_dates(raw) -> pd.Series:
+    """Дата однозначно: сначала строгий «год-месяц-день», потом «день.месяц.год».
+
+    Нужно, чтобы «2025-06-01» читалось как 1 июня 2025 на любой версии pandas:
+    pandas 2.x с dayfirst=True читает такую строку как 6 января 2025.
+    """
+    s = pd.Series(raw, dtype="object")
+    s = s.map(lambda v: None if v is None or (isinstance(v, float) and pd.isna(v)) else str(v).strip())
+    s = s.replace({"": None, "nan": None, "None": None})
+    if s.notna().sum() == 0:
+        return pd.Series(pd.NaT, index=s.index)
+    for fmt in ("%Y-%m-%d", "%Y-%m-%d %H:%M:%S", "%Y/%m/%d"):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            d = pd.to_datetime(s, format=fmt, errors="coerce")
+        if d.notna().sum() == s.notna().sum():
+            return d
+    for fmt in ("%d.%m.%Y", "%d.%m.%Y %H:%M", "%d/%m/%Y"):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            d = pd.to_datetime(s, format=fmt, errors="coerce")
+        if d.notna().sum() == s.notna().sum():
+            return d
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        try:
+            return pd.to_datetime(s, errors="coerce", format="mixed", dayfirst=True)
+        except (TypeError, ValueError):
+            return pd.to_datetime(s, errors="coerce", dayfirst=True)
+
+
 def _load_frame(df: pd.DataFrame) -> pd.DataFrame:
     mapping = _map_columns(df)
     out = pd.DataFrame(index=df.index)
@@ -181,12 +213,7 @@ def _load_frame(df: pd.DataFrame) -> pd.DataFrame:
     out["rating_raw"] = df[mapping["rating"]] if "rating" in mapping else None
     out["text"] = df[mapping["text"]]
     out["rating"] = out["rating_raw"].map(_to_rating)
-    try:
-        out["date"] = pd.to_datetime(out["date_raw"], errors="coerce", dayfirst=True, format="mixed")
-    except (TypeError, ValueError):
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", UserWarning)
-            out["date"] = pd.to_datetime(out["date_raw"], errors="coerce", dayfirst=True)
+    out["date"] = _parse_dates(out["date_raw"]) if "date" in mapping else pd.Series(pd.NaT, index=out.index)
     return out
 
 
