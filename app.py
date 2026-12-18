@@ -90,7 +90,7 @@ def _themes_chart(themes: list[dict]):
     """Горизонтальные столбики: приоритет темы (чем длиннее — тем раньше чинить)."""
     rows = [{
         "Тема": t["name"], "Приоритет": t["priority"], "Упоминаний": t["mentions"],
-        "Негатив, %": t["neg_share"], "Ср. оценка": t["mean"],
+        "Негатив %": t["neg_share"], "Средняя оценка": t["mean"],
     } for t in themes]
     df = pd.DataFrame(rows)
     if df.empty:
@@ -104,7 +104,7 @@ def _themes_chart(themes: list[dict]):
             x=alt.X("Приоритет:Q", title="Приоритет = упоминаний × доля негатива / 100"),
             y=alt.Y("Тема:N", sort="-x", title=None),
             color=alt.Color("Приоритет:Q", scale=alt.Scale(scheme="greens"), legend=None),
-            tooltip=["Тема", "Приоритет", "Упоминаний", "Негатив, %", "Ср. оценка"],
+            tooltip=["Тема", "Приоритет", "Упоминаний", "Негатив %", "Средняя оценка"],
         )
         .properties(height=max(280, 26 * len(df)), title="Темы по приоритету")
     )
@@ -119,7 +119,7 @@ def _tone_chart(total: dict):
     ])
     if df["Отзывов"].sum() == 0:
         return None
-    df["Доля, %"] = (df["Отзывов"] / df["Отзывов"].sum() * 100).round(1)
+    df["Доля %"] = (df["Отзывов"] / df["Отзывов"].sum() * 100).round(1)
     if alt is None:
         return df[["Тон", "Отзывов"]]
     return (
@@ -135,7 +135,7 @@ def _tone_chart(total: dict):
                 ),
                 legend=alt.Legend(orient="bottom", title=None),
             ),
-            tooltip=["Тон", "Отзывов", "Доля, %"],
+            tooltip=["Тон", "Отзывов", "Доля %"],
         )
         .properties(height=300, title="Тон отзывов")
     )
@@ -172,20 +172,20 @@ def _months_mean_chart(months: list[dict]):
     """Линия: как менялась средняя оценка по месяцам."""
     if not months:
         return None
-    df = pd.DataFrame(months).rename(columns={"month": "Месяц", "n": "Отзывов", "mean": "Ср. оценка"})
+    df = pd.DataFrame(months).rename(columns={"month": "Месяц", "n": "Отзывов", "mean": "Средняя оценка"})
     order = list(df["Месяц"])
-    df = df.dropna(subset=["Ср. оценка"])
+    df = df.dropna(subset=["Средняя оценка"])
     if df.empty:
         return None
     if alt is None:
-        return df[["Месяц", "Ср. оценка"]]
+        return df[["Месяц", "Средняя оценка"]]
     return (
         alt.Chart(df)
         .mark_line(point=True, color="#1565c0", strokeWidth=2)
         .encode(
             x=alt.X("Месяц:N", sort=order, title=None, axis=alt.Axis(labelAngle=-45)),
-            y=alt.Y("Ср. оценка:Q", scale=alt.Scale(domain=[1, 5]), title="Средняя оценка"),
-            tooltip=["Месяц", "Ср. оценка", "Отзывов"],
+            y=alt.Y("Средняя оценка:Q", scale=alt.Scale(domain=[1, 5]), title="Средняя оценка"),
+            tooltip=["Месяц", "Средняя оценка", "Отзывов"],
         )
         .properties(height=270, title="Средняя оценка по месяцам")
     )
